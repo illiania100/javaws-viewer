@@ -1,0 +1,22 @@
+# Copy to /etc/javawsviewer/javawsviewer.conf and edit. Sourced as shell
+# variables by the OpenWrt init script. Keep permissions 600 if secrets
+# are added via EXTRA_OPTS.
+
+# Board driver id (see `javawsviewer -list-boards`).
+BOARD=ami
+
+# Listen address for the web UI. ":8080" = all interfaces, port 8080.
+# Bind a specific LAN IP instead, e.g. SERVE=192.168.1.1:8080
+SERVE=:8080
+
+# Board host (IP or hostname). When set, the web UI login forwards your
+# username/password to this board, which validates them and mints the KVM
+# session — no vendor viewer/.jnlp download needed, and no password stored.
+BMC=192.168.1.6
+
+# Extra flags, space-separated, e.g.:
+# EXTRA_OPTS="-quiet -cdrom /mnt/usb/install.iso -tls-cert /etc/javawsviewer/cert.pem -tls-key /etc/javawsviewer/key.pem"
+EXTRA_OPTS=
+
+# Optional Go runtime memory limit for constrained hosts, e.g. 64MiB.
+MEMLIMIT=

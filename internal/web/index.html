@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JViewer KVM</title>
+<style>
+  :root {
+    --bg: #0c0e12;
+    --bar: rgba(18,21,27,.92);
+    --panel: rgba(20,24,31,.96);
+    --line: #262d38;
+    --text: #d6dde8;
+    --dim: #8b96a5;
+    --accent: #4f8cff;
+    --on: #35c759;
+    --off: #e0a100;
+    --danger: #ff5147;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  /* ---- top bar ---- */
+  #topbar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; background: var(--bar);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px); z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; color: #fff; letter-spacing: .02em; }
+  .brand .mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), #7a5cff);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 13px; font-weight: 700;
+  }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: #151a22; color: var(--dim); font-size: 12px; white-space: nowrap;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .pill.on { color: #b9f2c9; border-color: #1f4d2e; }
+  .pill.on .dot { background: var(--on); box-shadow: 0 0 6px var(--on); }
+  .pill.off { color: #ffe1a1; border-color: #5c470e; }
+  .pill.off .dot { background: var(--off); }
+  .group { display: inline-flex; align-items: center; gap: 6px; }
+  .glabel { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+
+  button {
+    appearance: none; border: 1px solid var(--line); border-radius: var(--radius);
+    background: #1a212c; color: var(--text);
+    padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: background .12s, border-color .12s, opacity .12s;
+  }
+  button:hover:not(:disabled) { background: #232c3b; border-color: #35435a; }
+  button:active:not(:disabled) { background: #151b25; }
+  button:disabled { opacity: .38; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: #1d4ed8; border-color: #2563eb; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #2563eb; }
+  button.armed { background: #5b1612; border-color: var(--danger); color: #ffd9d6; }
+  button.active { background: #123524; border-color: #1f6b43; color: #b9f2c9; }
+  .ic { width: 14px; height: 14px; flex: 0 0 auto; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .divider { width: 1px; height: 22px; background: var(--line); }
+
+  /* ---- stage ---- */
+  #stage {
+    flex: 1 1 auto; min-height: 0; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(1200px 800px at 50% 40%, #11151d, var(--bg));
+  }
+  #screen {
+    /* Fill the stage at any size (incl. fullscreen); object-fit letterboxes
+       the bitmap inside the element box. absCoords() accounts for that. */
+    width: 100%; height: 100%; object-fit: contain;
+    outline: none; user-select: none; -webkit-user-drag: none;
+    cursor: crosshair; background: #000;
+  }
+  body.locked #screen { cursor: none; }
+  /* ---- fullscreen: wrapper (bar + stage) goes fullscreen so the video
+     fills the screen; the bar becomes an auto-hiding overlay ---- */
+  #fsWrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  #fsWrap:fullscreen { background: var(--bg); }
+  body.fs #topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 40;
+    transition: transform .25s ease, opacity .25s ease;
+  }
+  body.fs.fs-hide #topbar {
+    transform: translateY(-100%); opacity: 0; pointer-events: none;
+  }
+  body.fs.fs-hide #stage { cursor: none; }
+  #toast {
+    position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 8px);
+    padding: 8px 16px; border-radius: 999px; pointer-events: none;
+    background: rgba(22,28,38,.95); border: 1px solid var(--line); color: var(--text);
+    opacity: 0; transition: opacity .18s, transform .18s; font-size: 12.5px; z-index: 30;
+    max-width: 90vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---- media panel ---- */
+  #media {
+    position: absolute; top: 10px; right: 10px; width: min(340px, 94vw); z-index: 15;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.5);
+  }
+  #media:not(.open) { display: none; }
+  #media h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); font-weight: 650; }
+  #media .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  #media input[type="text"] {
+    flex: 1; min-width: 0; background: #0d1117; color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; font: inherit;
+  }
+  #media input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  #media select {
+    background: #0d1117; color: var(--text); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 6px; font: inherit;
+  }
+  #media label { display: inline-flex; gap: 5px; align-items: center; color: var(--dim); }
+  #mediaStatus { line-height: 1.7; color: #9fe8b1; word-break: break-all; }
+  #mediaMsg { color: #ffd9a1; min-height: 18px; margin-top: 4px; }
+
+  /* ---- connect (JNLP upload) card ---- */
+  #connectCard {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(420px, 94vw); z-index: 18; display: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.6);
+  }
+  #connectCard.show { display: block; }
+  #connectCard h2 { margin: 0 0 6px; font-size: 15px; color: #fff; }
+  #connectCard p { margin: 0 0 14px; color: var(--dim); font-size: 12.5px; line-height: 1.55; }
+  #connectCard .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #connectCard input[type="file"] { flex: 1; min-width: 0; color: var(--dim); font-size: 12.5px; }
+  #connectCard input[type="file"]::file-selector-button {
+    border: 1px solid var(--line); border-radius: var(--radius); background: #1a212c;
+    color: var(--text); padding: 6px 10px; font: inherit; cursor: pointer; margin-right: 8px;
+  }
+  #connectMsg { color: #ffd9a1; min-height: 18px; margin-top: 10px; font-size: 12.5px; word-break: break-word; }
+  #sessionState { color: var(--dim); font-size: 12px; margin-top: 2px; word-break: break-word; }
+  @media (max-width: 720px) {
+    .glabel { display: none; }
+    button { padding: 6px 9px; }
+  }
+</style>
+</head>
+<body>
+<div id="fsWrap">
+<header id="topbar">
+  <div class="brand"><span class="mark">J</span> JViewer&nbsp;KVM</div>
+  <span id="powerPill" class="pill unknown"><span class="dot"></span><span id="powerText">Power · …</span></span>
+  <div class="spacer"></div>
+
+  <span class="group" role="group" aria-label="Host power">
+    <span class="glabel">Power</span>
+    <button type="button" id="pwOn" title="Power on the host"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg> On</button>
+    <button type="button" id="pwOff" title="Immediate shutdown"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg> Off</button>
+    <button type="button" id="pwCycle" title="Power cycle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg> Cycle</button>
+    <button type="button" id="pwReset" title="Hard reset"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4z"/><path d="M12 10v4.2"/><path d="M12 17.2v.2"/></svg> Reset</button>
+  </span>
+  <span class="divider"></span>
+  <button type="button" id="mouseBtn" title="Toggle relative mouse (pointer lock). Esc exits." aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="5"/><path d="M12 6.5v3"/></svg><span id="mouseBtnLabel">Relative</span></button>
+  <button type="button" id="refreshBtn" title="Request a fresh video frame"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg> Refresh</button>
+  <button type="button" id="fsBtn" aria-pressed="false" title="Toggle fullscreen (Esc exits; in fullscreen the bar auto-hides — move the mouse to the top edge to show it)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> <span id="fsBtnLabel">Fullscreen</span></button>
+  <button type="button" id="mediaToggle" aria-expanded="false" aria-controls="media" title="Toggle virtual media panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg> Media</button>
+  <button type="button" id="logoutBtn" title="Disconnect and sign out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="m15 8 4 4-4 4"/><path d="M19 12H9"/></svg> Logout</button>
+</header>
+
+<div id="stage">
+  <canvas id="screen" width="800" height="600" tabindex="0"></canvas>
+  <section id="connectCard" aria-label="Connect to a host">
+    <h2>Connect to a host</h2>
+    <p id="connectText">No KVM session is active. Sign in with BMC credentials to connect automatically,
+       or download the <b>.jnlp</b> launch file from the BMC web UI and upload it here instead —
+       it is used once to establish the session (the embedded token is single-use).</p>
+    <div class="row" id="connectFileRow">
+      <input type="file" id="jnlpFile" accept=".jnlp,text/xml,application/xml" aria-label="JNLP file">
+      <button type="button" id="jnlpConnect" class="primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m6 8 6-5 6 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg> Connect</button>
+    </div>
+    <div id="sessionState"></div>
+    <div id="connectMsg"></div>
+  </section>
+  <aside id="media" aria-label="Virtual media">
+    <h3>Virtual media</h3>
+    <div class="row">
+      <select id="mediaKind" aria-label="Media type">
+        <option value="cdrom">CD-ROM (ISO)</option>
+        <option value="hd">Hard disk</option>
+        <option value="fd">Floppy</option>
+      </select>
+      <input type="text" id="mediaPath" placeholder="/path/to/image.iso" aria-label="Image path">
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="mediaRO" checked> read-only</label>
+      <span class="spacer"></span>
+      <button type="button" id="mediaMount">Mount</button>
+      <button type="button" id="mediaEject">Eject</button>
+    </div>
+    <div id="mediaStatus">(none mounted)</div>
+    <div id="mediaMsg"></div>
+  </aside>
+  <div id="toast" role="status"></div>
+</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MODS = {
+    ControlLeft: 0x01, ShiftLeft: 0x02, AltLeft: 0x04, MetaLeft: 0x08,
+    ControlRight: 0x10, ShiftRight: 0x20, AltRight: 0x40, MetaRight: 0x80,
+  };
+
+  const KEYMAP = {
+    KeyA:0x04, KeyB:0x05, KeyC:0x06, KeyD:0x07, KeyE:0x08, KeyF:0x09,
+    KeyG:0x0A, KeyH:0x0B, KeyI:0x0C, KeyJ:0x0D, KeyK:0x0E, KeyL:0x0F,
+    KeyM:0x10, KeyN:0x11, KeyO:0x12, KeyP:0x13, KeyQ:0x14, KeyR:0x15,
+    KeyS:0x16, KeyT:0x17, KeyU:0x18, KeyV:0x19, KeyW:0x1A, KeyX:0x1B,
+    KeyY:0x1C, KeyZ:0x1D,
+    Digit1:0x1E, Digit2:0x1F, Digit3:0x20, Digit4:0x21, Digit5:0x22,
+    Digit6:0x23, Digit7:0x24, Digit8:0x25, Digit9:0x26, Digit0:0x27,
+    Enter:0x28, Escape:0x29, Backspace:0x2A, Tab:0x2B, Space:0x2C,
+    Minus:0x2D, Equal:0x2E, BracketLeft:0x2F, BracketRight:0x30,
+    Backslash:0x31, Semicolon:0x33, Quote:0x34, Backquote:0x35,
+    Comma:0x36, Period:0x37, Slash:0x38, CapsLock:0x39,
+    F1:0x3A, F2:0x3B, F3:0x3C, F4:0x3D, F5:0x3E, F6:0x3F,
+    F7:0x40, F8:0x41, F9:0x42, F10:0x43, F11:0x44, F12:0x45,
+    PrintScreen:0x46, ScrollLock:0x47, Pause:0x48,
+    Insert:0x49, Home:0x4A, PageUp:0x4B, Delete:0x4C, End:0x4D, PageDown:0x4E,
+    ArrowRight:0x4F, ArrowLeft:0x50, ArrowDown:0x51, ArrowUp:0x52,
+    NumLock:0x53, NumpadDivide:0x54, NumpadMultiply:0x55,
+    NumpadSubtract:0x56, NumpadAdd:0x57, NumpadEnter:0x58,
+    Numpad1:0x59, Numpad2:0x5A, Numpad3:0x5B, Numpad4:0x5C, Numpad5:0x5D,
+    Numpad6:0x5E, Numpad7:0x5F, Numpad8:0x60, Numpad9:0x61, Numpad0:0x62,
+    NumpadDecimal:0x63, IntlBackslash:0x64, ContextMenu:0x65, NumpadEqual:0x67,
+  };
+
+  const screen = document.getElementById("screen");
+  const sctx = screen.getContext("2d");
+  let pendingBlob = null;
+  let drawScheduled = false;
+  function scheduleDraw() {
+    if (drawScheduled) return;
+    drawScheduled = true;
+    requestAnimationFrame(drawLatest);
+  }
+  async function drawLatest() {
+    drawScheduled = false;
+    const blob = pendingBlob;
+    pendingBlob = null;
+    if (!blob) return;
+    try {
+      let bmp = null;
+      if (window.createImageBitmap) {
+        bmp = await createImageBitmap(blob);
+      } else {
+        bmp = await new Promise((resolve, reject) => {
+          const im = new Image();
+          const url = URL.createObjectURL(blob);
+          im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+          im.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+          im.src = url;
+        });
+      }
+      if (pendingBlob) {
+        if (bmp.close) bmp.close();
+        scheduleDraw();
+        return;
+      }
+      if (screen.width !== bmp.width || screen.height !== bmp.height) {
+        screen.width = bmp.width;
+        screen.height = bmp.height;
+      }
+      sctx.drawImage(bmp, 0, 0);
+      if (bmp.close) bmp.close();
+    } catch (err) { void err; }
+    if (pendingBlob) scheduleDraw();
+  }
+  function indexOfBytes(hay, needle, start) {
+    for (let i = start; i + needle.length <= hay.length; i++) {
+      let ok = true;
+      for (let j = 0; j < needle.length; j++) {
+        if (hay[i + j] !== needle[j]) { ok = false; break; }
+      }
+      if (ok) return i;
+    }
+    return -1;
+  }
+  const HDR_END = [13, 10, 13, 10];
+  function parsePart(buf) {
+    const he = indexOfBytes(buf, HDR_END, 0);
+    if (he < 0) return null;
+    const header = new TextDecoder().decode(buf.slice(0, he));
+    const m = /Content-Length:\s*(\d+)/i.exec(header);
+    if (!m) return { jpeg: null, rest: buf.slice(he + 4) };
+    const len = parseInt(m[1], 10);
+    const start = he + 4;
+    if (buf.length < start + len) return null;
+    return { jpeg: buf.slice(start, start + len), rest: buf.slice(start + len) };
+  }
+  async function streamLoop() {
+    for (;;) {
+      try {
+        const resp = await fetch("/stream.mjpg", { cache: "no-store" });
+        if (!resp.ok || !resp.body) throw new Error("stream " + resp.status);
+        const reader = resp.body.getReader();
+        let buf = new Uint8Array(0);
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const nb = new Uint8Array(buf.length + value.length);
+          nb.set(buf);
+          nb.set(value, buf.length);
+          buf = nb;
+          for (;;) {
+            const part = parsePart(buf);
+            if (!part) break;
+            buf = part.rest;
+            if (part.jpeg) {
+              pendingBlob = new Blob([part.jpeg], { type: "image/jpeg" });
+              scheduleDraw();
+            }
+          }
+          if (buf.length > (8 << 20)) buf = buf.slice(buf.length >> 1);
+        }
+      } catch (err) { void err; }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  streamLoop();
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  function showToast(msg, ms) {
+    toastEl.textContent = msg || "";
+    toastEl.classList.toggle("show", !!msg);
+    clearTimeout(toastTimer);
+    if (msg) toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms || 2600);
+  }
+
+  const held = new Map(); // code -> usage (non-modifier)
+  let mods = 0;
+  let buttons = 0;
+  let locked = false;
+
+  const post = (path, body) =>
+    fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}), keepalive: true }).catch(() => {});
+  const postJSON = async (path, body) => {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}) });
+    return r;
+  };
+
+  let pendingKey = false;
+  function sendKeys() {
+    if (pendingKey) return;
+    pendingKey = true;
+    requestAnimationFrame(() => {
+      pendingKey = false;
+      const keys = Array.from(held.values()).slice(0, 6);
+      post("/api/key", { mod: mods, keys });
+    });
+  }
+
+  function updateMods() {
+    mods = 0;
+    for (const code of Object.keys(MODS)) {
+      if (held.has(code)) mods |= MODS[code];
+    }
+  }
+
+  // While typing in a form control (e.g. the virtual-media path), keys must
+  // go to the control, not to the remote host.
+  function isFormTarget(e) {
+    const t = e.target;
+    return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+      t.tagName === "SELECT" || t.tagName === "BUTTON" || t.isContentEditable);
+  }
+
+  addEventListener("keydown", (e) => {
+    if (isFormTarget(e)) { if (held.size) releaseAll(); return; }
+    if (e.code in MODS) {
+      if (!held.has(e.code)) { held.set(e.code, 0); updateMods(); sendKeys(); }
+      e.preventDefault();
+      return;
+    }
+    const usage = KEYMAP[e.code];
+    if (usage === undefined) return;
+    e.preventDefault();
+    if (e.repeat || held.has(e.code)) return;
+    if (held.size >= 7) return; // 6 keys + possible safety
+    held.set(e.code, usage);
+    updateMods();
+    sendKeys();
+  }, { capture: true });
+
+  addEventListener("keyup", (e) => {
+    if (isFormTarget(e)) { if (held.size) releaseAll(); return; }
+    if (e.code in MODS) {
+      held.delete(e.code); updateMods(); sendKeys(); e.preventDefault(); return;
+    }
+    if (!held.has(e.code)) return;
+    held.delete(e.code); updateMods(); sendKeys(); e.preventDefault();
+  }, { capture: true });
+
+  function releaseAll() {
+    held.clear(); mods = 0; buttons = 0;
+    post("/api/key", { mod: 0, keys: [] });
+  }
+  addEventListener("blur", releaseAll);
+
+  // ---- mouse ----
+  function buttonBit(evButton) {
+    switch (evButton) {
+      case 0: return 0x01; // left
+      case 2: return 0x02; // right
+      case 1: return 0x04; // middle
+      case 3: return 0x08; // back
+      case 4: return 0x10; // forward
+      default: return 0;
+    }
+  }
+
+  function absCoords(clientX, clientY) {
+    const r = screen.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || screen.width === 0 || screen.height === 0) return null;
+    // The canvas element fills the stage and the bitmap is letterboxed
+    // inside it (object-fit: contain): map against the displayed image
+    // rect, not the element rect.
+    const scale = Math.min(r.width / screen.width, r.height / screen.height);
+    const dw = screen.width * scale, dh = screen.height * scale;
+    const ox = r.left + (r.width - dw) / 2, oy = r.top + (r.height - dh) / 2;
+    return {
+      fx: Math.min(1, Math.max(0, (clientX - ox) / dw)),
+      fy: Math.min(1, Math.max(0, (clientY - oy) / dh)),
+    };
+  }
+
+  let lastAbs = null;
+  screen.addEventListener("mousemove", (e) => {
+    if (locked) return;
+    lastAbs = absCoords(e.clientX, e.clientY);
+  });
+
+  let absScheduled = false;
+  function flushAbs() {
+    if (absScheduled) return;
+    absScheduled = true;
+    requestAnimationFrame(() => {
+      absScheduled = false;
+      if (lastAbs && !locked) {
+        post("/api/mouse/abs", { buttons, fx: lastAbs.fx, fy: lastAbs.fy });
+      }
+    });
+  }
+
+  screen.addEventListener("pointerdown", (e) => {
+    screen.focus();
+    const bit = buttonBit(e.button);
+    buttons |= bit;
+    if (locked) {
+      post("/api/mouse/rel", { buttons, dx: 0, dy: 0, wheel: 0 });
+    } else {
+      const c = absCoords(e.clientX, e.clientY);
+      if (c) post("/api/mouse/abs", { buttons, fx: c.fx, fy: c.fy });
+    }
+    e.preventDefault();
+  });
+
+  addEventListener("pointerup", (e) => {
+    const bit = buttonBit(e.button);
+    if (!bit) return;
+    buttons &= ~bit;
+    if (locked) {
+      post("/api/mouse/rel", { buttons, dx: 0, dy: 0, wheel: 0 });
+    } else if (lastAbs) {
+      post("/api/mouse/abs", { buttons, fx: lastAbs.fx, fy: lastAbs.fy });
+    }
+  });
+
+  let accX = 0, accY = 0, moveScheduled = false;
+  addEventListener("mousemove", (e) => {
+    if (!locked) { flushAbs(); return; }
+    accX += e.movementX || 0;
+    accY += e.movementY || 0;
+    if (moveScheduled) return;
+    moveScheduled = true;
+    requestAnimationFrame(() => {
+      moveScheduled = false;
+      const dx = Math.max(-127, Math.min(127, Math.round(accX)));
+      const dy = Math.max(-127, Math.min(127, Math.round(accY)));
+      accX -= dx; accY -= dy;
+      if (dx || dy) post("/api/mouse/rel", { buttons, dx, dy, wheel: 0 });
+    });
+  });
+
+  screen.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const wheel = e.deltaY > 0 ? -1 : (e.deltaY < 0 ? 1 : 0);
+    if (!wheel) return;
+    if (locked) {
+      post("/api/mouse/rel", { buttons, dx: 0, dy: 0, wheel });
+    } else {
+      const c = absCoords(e.clientX, e.clientY);
+      if (c) post("/api/mouse/abs", { buttons, fx: c.fx, fy: c.fy, wheel });
+    }
+  }, { passive: false });
+
+  // ---- relative-mode toggle (top-bar button; Esc exits via the browser) ----
+  const mouseBtn = document.getElementById("mouseBtn");
+  const mouseBtnLabel = document.getElementById("mouseBtnLabel");
+  mouseBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (locked) document.exitPointerLock();
+    else {
+      const p = screen.requestPointerLock();
+      if (p && p.catch) p.catch(() => {});
+    }
+  });
+
+  document.addEventListener("pointerlockchange", () => {
+    locked = document.pointerLockElement === screen;
+    document.body.classList.toggle("locked", locked);
+    mouseBtnLabel.textContent = locked ? "Relative on" : "Relative";
+    mouseBtn.classList.toggle("active", locked);
+    mouseBtn.setAttribute("aria-pressed", String(locked));
+    if (locked && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    // Tell the BMC to switch its USB mouse mode (1=relative, 2=absolute);
+    // without this it ignores relative reports.
+    post("/api/mouse/mode", { mode: locked ? 1 : 2 });
+    if (!locked) { buttons = 0; post("/api/mouse/rel", { buttons: 0, dx: 0, dy: 0, wheel: 0 }); }
+    // In fullscreen the bar hides for the whole pointer-lock session and
+    // comes back when the lock is released.
+    if (document.fullscreenElement) {
+      if (locked) { clearTimeout(fsHideTimer); hideFsBar(); }
+      else showFsBar();
+    }
+  });
+
+  addEventListener("contextmenu", (e) => {
+    if (!isFormTarget(e)) e.preventDefault();
+  });
+
+  // ---- top bar: refresh + media panel toggle ----
+  document.getElementById("refreshBtn").addEventListener("click", (e) => {
+    post("/api/refresh");
+    showToast("Video refresh requested");
+    e.currentTarget.blur();
+  });
+
+  const mediaPanel = document.getElementById("media");
+  const mediaToggle = document.getElementById("mediaToggle");
+  function applyMediaOpen(open) {
+    mediaPanel.classList.toggle("open", open);
+    mediaToggle.setAttribute("aria-expanded", String(open));
+    mediaToggle.classList.toggle("primary", open);
+  }
+  mediaToggle.addEventListener("click", (e) => {
+    applyMediaOpen(!mediaPanel.classList.contains("open"));
+    e.currentTarget.blur();
+  });
+
+  // ---- fullscreen: the wrap (bar + stage) goes fullscreen so the video
+  // fills the screen; the top bar overlays it and auto-hides. Moving the
+  // mouse to the top edge shows the bar (and re-arms the hide timer);
+  // moves elsewhere deliberately do not re-arm it, so navigating the
+  // remote host never pins the bar on screen. While the relative-mouse
+  // pointer lock is engaged the bar stays hidden.
+  const fsWrap = document.getElementById("fsWrap");
+  const fsBtn = document.getElementById("fsBtn");
+  const fsBtnLabel = document.getElementById("fsBtnLabel");
+  let fsHideTimer = null;
+  function armFsBarHide() {
+    clearTimeout(fsHideTimer);
+    if (!document.fullscreenElement) return;
+    fsHideTimer = setTimeout(hideFsBar, 2000);
+  }
+  function hideFsBar() { document.body.classList.add("fs-hide"); }
+  function showFsBar() {
+    document.body.classList.remove("fs-hide");
+    armFsBarHide();
+  }
+  fsBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (document.fullscreenElement) {
+      const p = document.exitFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } else {
+      const p = fsWrap.requestFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    const on = !!document.fullscreenElement;
+    document.body.classList.toggle("fs", on);
+    fsBtn.setAttribute("aria-pressed", String(on));
+    fsBtn.classList.toggle("active", on);
+    fsBtnLabel.textContent = on ? "Exit full" : "Fullscreen";
+    if (on) showFsBar();
+    else {
+      clearTimeout(fsHideTimer);
+      document.body.classList.remove("fs-hide");
+    }
+  });
+  addEventListener("mousemove", (e) => {
+    if (!document.fullscreenElement || locked) return;
+    if (e.clientY <= 64) showFsBar();
+  });
+
+  // ---- session connect via uploaded JNLP ----
+  // When auth is enabled, connecting happens at sign-in (password, JNLP
+  // file, or session token on the login page); the console only points
+  // back to Logout, which disconnects and signs out in one step. The
+  // upload row below is only for deployments without auth.
+  const connectCard = document.getElementById("connectCard");
+  const connectTextEl = document.getElementById("connectText");
+  const connectFileRowEl = document.getElementById("connectFileRow");
+  const connectMsgEl = document.getElementById("connectMsg");
+  const sessionStateEl = document.getElementById("sessionState");
+  const jnlpFile = document.getElementById("jnlpFile");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const CONNECT_TEXT_OPEN = "No KVM session is active. Sign in with BMC credentials to connect automatically, " +
+    "or download the <b>.jnlp</b> launch file from the BMC web UI and upload it here instead — " +
+    "it is used once to establish the session (the embedded token is single-use).";
+  const CONNECT_TEXT_AUTH = "No host is connected. Use <b>Logout</b> (top right) to disconnect and sign in again — " +
+    "JNLP-file and session-token options are on the sign-in page.";
+  let authEnabled = false;
+  function connectMsg(s) { connectMsgEl.textContent = s || ""; }
+
+  async function loadInfo() {
+    try {
+      const r = await fetch("/api/info");
+      if (!r.ok) return;
+      const st = await r.json();
+      authEnabled = !!st.authEnabled;
+      // With no auth there is no sign-in to return to; the JNLP upload on
+      // the connect card is the way in, so Logout stays hidden.
+      logoutBtn.style.display = authEnabled ? "" : "none";
+    } catch (e) { /* ignore */ }
+  }
+
+  async function refreshSession() {
+    try {
+      const r = await fetch("/api/session/status");
+      if (!r.ok) return;
+      const st = await r.json();
+      const connected = !!st.connected;
+      connectCard.classList.toggle("show", !connected);
+      if (authEnabled) {
+        connectFileRowEl.style.display = "none";
+        connectTextEl.innerHTML = CONNECT_TEXT_AUTH;
+      } else {
+        connectFileRowEl.style.display = "";
+        connectTextEl.innerHTML = CONNECT_TEXT_OPEN;
+      }
+      sessionStateEl.textContent = connected ? (st.host ? ("Connected to " + st.host) : "") : (st.error || "");
+      if (connected) connectMsg("");
+      else if (st.error) connectMsg("Last connection failed: " + st.error);
+    } catch (e) { /* ignore */ }
+  }
+
+  document.getElementById("jnlpConnect").addEventListener("click", async (e) => {
+    const f = jnlpFile.files && jnlpFile.files[0];
+    if (!f) { connectMsg("Choose a .jnlp file first."); return; }
+    const fd = new FormData();
+    fd.append("jnlp", f);
+    connectMsg("Connecting…");
+    try {
+      const r = await fetch("/api/session/connect", { method: "POST", body: fd });
+      if (r.ok) { showToast("Connecting to host…"); setTimeout(refreshSession, 1200); }
+      else connectMsg("Connect failed: " + (await r.text()));
+    } catch (err) {
+      connectMsg("Connect failed: " + err.message);
+    }
+    e.currentTarget.blur();
+  });
+
+  // Logout is also the disconnect: it ends the KVM session server-side
+  // and returns to the sign-in page (no separate Disconnect step).
+  logoutBtn.addEventListener("click", async (e) => {
+    e.currentTarget.blur();
+    try { await fetch("/logout", { method: "POST" }); } catch (err) { /* ignore */ }
+    location.href = "/login";
+  });
+
+  loadInfo().then(refreshSession);
+  refreshSession();
+  setInterval(refreshSession, 3000);
+
+  // ---- top bar: host power ----
+  const powerPill = document.getElementById("powerPill");
+  const powerText = document.getElementById("powerText");
+  const pwOn = document.getElementById("pwOn");
+  const pwOff = document.getElementById("pwOff");
+  const pwCycle = document.getElementById("pwCycle");
+  const pwReset = document.getElementById("pwReset");
+  let powerState = -1; // 1=on, 0=off, -1=unknown
+  let powerBusy = false;
+
+  function renderPower() {
+    const on = powerState === 1, off = powerState === 0;
+    powerPill.className = "pill " + (on ? "on" : off ? "off" : "unknown");
+    powerText.textContent = "Power · " + (on ? "On" : off ? "Off" : "…");
+    pwOn.disabled = powerBusy || !off;
+    pwOff.disabled = powerBusy || !on;
+    pwCycle.disabled = powerBusy || !on;
+    pwReset.disabled = powerBusy || !on;
+  }
+
+  async function refreshPower() {
+    try {
+      const r = await fetch("/api/power/status");
+      if (!r.ok) return;
+      const st = await r.json();
+      if (st && typeof st.status === "number") {
+        powerState = st.status;
+        renderPower();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function disarm(btn) {
+    const lbl = btn.getAttribute("data-label");
+    btn.classList.remove("armed");
+    delete btn.dataset.armed;
+    btn.removeAttribute("data-label");
+    if (lbl) btn.textContent = lbl;
+  }
+
+  async function powerAction(action, btn, label) {
+    btn.blur();
+    if (btn.dataset.armed) {
+      disarm(btn);
+    } else if (action !== "on") {
+      // Destructive actions need an explicit second click.
+      btn.dataset.armed = "1";
+      btn.setAttribute("data-label", btn.textContent);
+      btn.textContent = "Sure?";
+      btn.classList.add("armed");
+      setTimeout(() => { if (btn.dataset.armed) disarm(btn); }, 2500);
+      return;
+    }
+    powerBusy = true;
+    renderPower();
+    try {
+      const r = await postJSON("/api/power/control", { action });
+      showToast(r.ok ? label + " sent" : "Power command failed: " + (await r.text()));
+    } catch (e) {
+      showToast("Power command failed: " + e.message);
+    }
+    setTimeout(() => { powerBusy = false; renderPower(); refreshPower(); }, 2500);
+    refreshPower();
+  }
+
+  pwOn.addEventListener("click", (e) => powerAction("on", pwOn, "Power on"));
+  pwOff.addEventListener("click", (e) => powerAction("off", pwOff, "Power off"));
+  pwCycle.addEventListener("click", (e) => powerAction("cycle", pwCycle, "Power cycle"));
+  pwReset.addEventListener("click", (e) => powerAction("reset", pwReset, "Hard reset"));
+  renderPower();
+  refreshPower();
+  setInterval(refreshPower, 2000);
+
+  // ---- virtual media ----
+  const mediaKind = document.getElementById("mediaKind");
+  const mediaPath = document.getElementById("mediaPath");
+  const mediaRO = document.getElementById("mediaRO");
+  const mediaStatusEl = document.getElementById("mediaStatus");
+  const mediaMsgEl = document.getElementById("mediaMsg");
+
+  function mediaMsg(s) { mediaMsgEl.textContent = s || ""; }
+
+  async function refreshMediaStatus() {
+    try {
+      const r = await fetch("/api/media/status");
+      if (!r.ok) { mediaStatusEl.textContent = "(media unavailable)"; return; }
+      const st = await r.json();
+      if (!st || st.length === 0) {
+        mediaStatusEl.textContent = "(none mounted)";
+      } else {
+        mediaStatusEl.textContent = "";
+        for (const m of st) {
+          const div = document.createElement("div");
+          div.textContent = m.kind + ": " + m.path + (m.readOnly ? " (ro)" : " (rw)");
+          mediaStatusEl.appendChild(div);
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  document.getElementById("mediaMount").addEventListener("click", async (e) => {
+    mediaMsg("mounting…");
+    const r = await fetch("/api/media/mount", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: mediaKind.value, path: mediaPath.value.trim(), readOnly: mediaRO.checked }),
+    });
+    mediaMsg(r.ok ? "mounted" : "mount failed: " + (await r.text()));
+    if (r.ok) showToast("Mounted " + mediaKind.value + ": " + mediaPath.value.trim());
+    e.currentTarget.blur();
+    refreshMediaStatus();
+  });
+
+  document.getElementById("mediaEject").addEventListener("click", async (e) => {
+    mediaMsg("ejecting…");
+    const r = await fetch("/api/media/eject", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: mediaKind.value }),
+    });
+    mediaMsg(r.ok ? "ejected" : "eject failed: " + (await r.text()));
+    if (r.ok) showToast("Ejected " + mediaKind.value);
+    e.currentTarget.blur();
+    refreshMediaStatus();
+  });
+
+  refreshMediaStatus();
+  setInterval(refreshMediaStatus, 5000);
+})();
+</script>
+</body>
+</html>

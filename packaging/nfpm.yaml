@@ -1,0 +1,29 @@
+# nfpm configuration for deb/rpm/apk packages.
+# VERSION, PRERELEASE and ARCH are supplied by scripts/package.sh.
+name: javawsviewer
+arch: $ARCH
+platform: linux
+version: $VERSION
+prerelease: $PRERELEASE
+description: |
+  javaws-viewer serves a board KVM console in the browser: video,
+  keyboard and mouse, host power control, and virtual media.
+  It implements the board protocols directly; no Java or vendor
+  viewer installation is required on clients.
+maintainer: javaws-viewer contributors
+license: GPL-3.0-or-later
+contents:
+  - src: ./dist/pkg-staging/javawsviewer
+    dst: /usr/bin/javawsviewer
+    file_info:
+      mode: 0755
+  - src: ./deploy/systemd/javawsviewer.service
+    dst: /lib/systemd/system/javawsviewer.service
+    file_info:
+      mode: 0644
+  - src: ./deploy/javawsviewer.env.example
+    dst: /etc/javawsviewer/javawsviewer.env.example
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: ./packaging/postinstall.sh

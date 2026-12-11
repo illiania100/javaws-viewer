@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to package (e.g. 1.2.3); empty builds a dev version"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Determine version
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            V="${{ inputs.version }}"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            V="$GITHUB_REF_NAME"
+          else
+            V="dev"
+          fi
+          V="${V#v}"
+          {
+            echo "VERSION=$V"
+            echo "COMMIT=$(git rev-parse --short HEAD)"
+            echo "DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_ENV"
+          echo "packaging version $V"
+
+      - name: Build release binaries
+        run: make release VERSION="$VERSION" COMMIT="$COMMIT" DATE="$DATE"
+
+      - name: Install nfpm
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+
+      - name: Build packages
+        run: VERSION="$VERSION" COMMIT="$COMMIT" DATE="$DATE" ./scripts/package.sh
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum javawsviewer-* packages/* > checksums.txt
+          cat checksums.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: javawsviewer-${{ env.VERSION }}
+          path: |
+            dist/javawsviewer-*
+            dist/packages/
+            dist/checksums.txt
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/javawsviewer-*
+            dist/packages/*
+            dist/checksums.txt
+          generate_release_notes: true
+          fail_on_unmatched_files: true

@@ -1,0 +1,25 @@
+# nfpm configuration for OpenWrt .ipk packages.
+# VERSION, PRERELEASE and ARCH are supplied by scripts/package.sh.
+name: javawsviewer
+arch: $ARCH
+platform: linux
+version: $VERSION
+prerelease: $PRERELEASE
+description: |
+  javaws-viewer serves a board KVM console in the browser: video,
+  keyboard and mouse, host power control, and virtual media.
+maintainer: javaws-viewer contributors
+license: GPL-3.0-or-later
+contents:
+  - src: ./dist/pkg-staging/javawsviewer
+    dst: /usr/bin/javawsviewer
+    file_info:
+      mode: 0755
+  - src: ./deploy/openwrt/javawsviewer
+    dst: /etc/init.d/javawsviewer
+    file_info:
+      mode: 0755
+  - src: ./deploy/openwrt/javawsviewer.conf.example
+    dst: /etc/javawsviewer/javawsviewer.conf.example
+    file_info:
+      mode: 0644
