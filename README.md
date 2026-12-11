@@ -24,7 +24,7 @@ Board support is additive: each board is a driver package under
 
 ## Quick start
 
-Build from source (Go 1.21+, no dependencies):
+Build from source (Go 1.27+, no dependencies):
 
 ```sh
 go build -o javawsviewer ./cmd/javawsviewer

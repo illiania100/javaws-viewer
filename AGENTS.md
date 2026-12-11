@@ -47,7 +47,7 @@ internal/boards/<id>/      driver for one board; registers in init()
 
 ## Conventions
 
-- Go 1.21, standard library only; module `javawsviewer`.
+- Go 1.27, standard library only; module `javawsviewer`.
 - `gofmt`, `go vet ./...`, and `go test ./...` pass before a change is
   considered complete. Comments are used for non-obvious invariants,
   not narration.
