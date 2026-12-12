@@ -28,10 +28,12 @@ Build from source (Go 1.27+, no dependencies):
 
 ```sh
 go build -o jnlp2html5 ./cmd/jnlp2html5
-./jnlp2html5 -serve :8080 -bmc 192.0.2.10
+./jnlp2html5 -serve :8080 -bmc <ip>
 ```
 
-Open `http://<host>:8080` and sign in with the board account. With
+Open `http://localhost:8080` and sign in with the board account. By
+default the web UI binds to localhost only; add `-allow-remote` to
+also accept connections from other hosts on the network. With
 `-bmc` set, credentials are forwarded to the board, which validates
 them and creates a web session; jnlp2html5 then downloads a fresh
 launch descriptor with that session and connects. Passwords are not
@@ -62,7 +64,8 @@ Flags take precedence over environment variables.
 | Flag | Environment | Description |
 |---|---|---|
 | `-board` | `JNLP2HTML5_BOARD` | Board driver ID (default `ami`) |
-| `-serve`, `-addr` | `JNLP2HTML5_SERVE`, `JNLP2HTML5_ADDR` | Listen address, e.g. `:8080` |
+| `-serve`, `-addr` | `JNLP2HTML5_SERVE`, `JNLP2HTML5_ADDR` | Listen address, e.g. `:8080` (wildcard binds localhost only unless `-allow-remote` is set) |
+| `-allow-remote`, `-public` | `JNLP2HTML5_ALLOW_REMOTE`, `JNLP2HTML5_PUBLIC` | Allow remote (non-localhost) connections: wildcard listen addresses bind all interfaces instead of loopback only |
 | `-bmc` | `JNLP2HTML5_BMC` | Board host; forward sign-in credentials to the board |
 | `-auth-user`, `-auth-pass` | `JNLP2HTML5_AUTH_USER`, `JNLP2HTML5_AUTH_PASS` | Local web UI account, used only when `-bmc` is unset |
 | `-tls-cert`, `-tls-key` | `JNLP2HTML5_TLS_CERT`, `JNLP2HTML5_TLS_KEY` | Serve the web UI over HTTPS (both required) |
@@ -206,10 +209,17 @@ starting point for new drivers; see
   submitted to this service. Use `-tls-cert`/`-tls-key`, or restrict
   access to a trusted network. The process prints a warning at startup
   when HTTP is combined with sign-in.
+- A wildcard listen address (`-serve :8080`) binds to loopback
+  only, so the console is reachable from the host itself. Pass
+  `-allow-remote` (or set `JNLP2HTML5_ALLOW_REMOTE=1`) to bind all
+  interfaces for access from other hosts. The provided systemd and
+  OpenWrt examples set this explicitly, as those deployments serve
+  the LAN. An explicitly named listen host (`-serve <ip>:8080`)
+  is always used as written.
 - There is no separate user database in board mode: anyone who can
   sign in to the board can use the console, with that account's
   privileges. Bind the listen address to the intended interface (for
-  example `-serve 192.0.2.1:8080`) and apply host firewall rules
+  example `-serve <ip>:8080`) and apply host firewall rules
   accordingly.
 
 ## Development

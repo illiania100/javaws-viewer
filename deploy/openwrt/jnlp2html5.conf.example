@@ -5,14 +5,18 @@
 # Board driver id (see `jnlp2html5 -list-boards`).
 BOARD=ami
 
-# Listen address for the web UI. ":8080" = all interfaces, port 8080.
-# Bind a specific LAN IP instead, e.g. SERVE=192.0.2.1:8080
+# Listen address for the web UI. ":8080" = port 8080; a wildcard address
+# binds localhost only unless ALLOW_REMOTE=1 (below).
+# Bind a specific LAN IP instead, e.g. SERVE=<ip>:8080
 SERVE=:8080
+
+# Expose the web UI on all interfaces (LAN access) instead of localhost only.
+ALLOW_REMOTE=1
 
 # Board host (IP or hostname). When set, the web UI login forwards your
 # username/password to this board, which validates them and mints the KVM
 # session — no vendor viewer/.jnlp download needed, and no password stored.
-BMC=192.0.2.10
+BMC="<ip>"
 
 # Extra flags, space-separated, e.g.:
 # EXTRA_OPTS="-quiet -cdrom /mnt/usb/install.iso -tls-cert /etc/jnlp2html5/cert.pem -tls-key /etc/jnlp2html5/key.pem"

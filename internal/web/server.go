@@ -1005,7 +1005,53 @@ func (s *Server) handleMediaStatus(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(st)
 }
 
-// Serving logs the address the server is listening on.
+// primaryIP returns this machine's first non-loopback IP address
+// (IPv4 preferred), or "" if none is found.
+func primaryIP() string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, want4 := range []bool{true, false} {
+		for _, a := range addrs {
+			ipnet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipnet.IP
+			if want4 {
+				ip = ip.To4()
+				if ip == nil {
+					continue
+				}
+			}
+			if ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || !ip.IsGlobalUnicast() {
+				continue
+			}
+			return ip.String()
+		}
+	}
+	return ""
+}
+
+// Serving logs the address the server is listening on. Wildcard
+// (public) binds are shown with this machine's own IP, loopback
+// binds as localhost — never an empty host.
 func Serving(addr string) {
-	log.Printf("KVM web UI on http://%s/", addr)
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		log.Printf("KVM web UI on http://%s/", addr)
+		return
+	}
+	switch {
+	case host == "" || host == "*" || host == "0.0.0.0" || host == "::":
+		if ip := primaryIP(); ip != "" {
+			host = ip
+		} else {
+			host = "localhost"
+		}
+	case host == "127.0.0.1" || host == "::1" || strings.EqualFold(host, "localhost"):
+		host = "localhost"
+	}
+	log.Printf("KVM web UI on http://%s/", net.JoinHostPort(host, port))
 }
