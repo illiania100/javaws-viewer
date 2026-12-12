@@ -47,7 +47,7 @@ export VERSION_PKG="$PKG_VERSION" PRERELEASE
 # --- binaries ------------------------------------------------------------
 build_binary() {
 	goarch="$1"
-	out="dist/javawsviewer-${goarch}"
+	out="dist/jnlp2html5-${goarch}"
 	if [ -s "$out" ]; then
 		return
 	fi
@@ -55,10 +55,10 @@ build_binary() {
 	echo "building ${out} ..."
 	if [ "$goarch" = "arm" ]; then
 		CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" GOARM=7 \
-			go build -trimpath -ldflags "$LDFLAGS" -o "$out" ./cmd/javawsviewer
+			go build -trimpath -ldflags "$LDFLAGS" -o "$out" ./cmd/jnlp2html5
 	else
 		CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" \
-			go build -trimpath -ldflags "$LDFLAGS" -o "$out" ./cmd/javawsviewer
+			go build -trimpath -ldflags "$LDFLAGS" -o "$out" ./cmd/jnlp2html5
 	fi
 }
 
@@ -114,8 +114,8 @@ mkdir -p dist/packages dist/pkg-staging
 
 for goarch in amd64 arm64 arm 386 mipsle mips riscv64; do
 	build_binary "$goarch"
-	cp "dist/javawsviewer-${goarch}" dist/pkg-staging/javawsviewer
-	chmod 0755 dist/pkg-staging/javawsviewer
+	cp "dist/jnlp2html5-${goarch}" dist/pkg-staging/jnlp2html5
+	chmod 0755 dist/pkg-staging/jnlp2html5
 
 	ARCH="$(deb_arch "$goarch")" VERSION="$VERSION_PKG" \
 		nfpm package --config packaging/nfpm.yaml --packager deb --target dist/packages/

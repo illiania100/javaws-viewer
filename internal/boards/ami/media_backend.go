@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"sync"
 
-	"javawsviewer/internal/boards/ami/vmedia"
-	"javawsviewer/internal/core"
-	"javawsviewer/internal/jnlp"
+	"jnlp2html5/internal/boards/ami/vmedia"
+	"jnlp2html5/internal/core"
+	"jnlp2html5/internal/jnlp"
 )
 
 // mediaBackend is the AMI implementation of core.MediaBackend: it owns

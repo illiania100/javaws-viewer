@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"javawsviewer/internal/core"
+	"jnlp2html5/internal/core"
 )
 
 //go:embed index.html
@@ -381,7 +381,7 @@ const loginHTML = `<!doctype html>
       <h2>By session token</h2>
       <p class="hint">Paste an existing BMC session token (the SessionCookie or webcookie
       from a BMC web session) instead of a password.</p>
-      <label>BMC host<input name="bmcHost" value="%BMCHOST%" placeholder="192.168.1.6" autocomplete="off"></label>
+      <label>BMC host<input name="bmcHost" value="%BMCHOST%" placeholder="192.0.2.10" autocomplete="off"></label>
       <label>Session token<input name="token" type="password" autocomplete="off" required></label>
       <button type="submit" class="secondary">Connect by session token</button>
     </form>

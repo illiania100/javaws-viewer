@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"javawsviewer/internal/core"
+	"jnlp2html5/internal/core"
 )
 
 // Client talks to the AMI MegaRAC web UI RPC endpoints so that the
@@ -26,7 +26,7 @@ import (
 // core.WebLogin; refusals wrap core.ErrLoginRejected and dead sessions
 // wrap core.ErrWebSessionExpired.
 type Client struct {
-	base     string // e.g. https://192.168.1.6:443
+	base     string // e.g. https://192.0.2.10:443
 	hostport string // host:port for raw dials (JNLP fetch)
 	host     string // authority for the Host header
 	tlsConf  *tls.Config
@@ -127,7 +127,7 @@ func (c *Client) Login(user, pass string) (cookie, csrf string, err error) {
 		return "", "", err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", "javawsviewer")
+	req.Header.Set("User-Agent", "jnlp2html5")
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return "", "", fmt.Errorf("BMC login request: %w", err)
@@ -249,7 +249,7 @@ func (c *Client) Logout(sessionCookie, csrf string) {
 	if csrf != "" {
 		req.Header.Set("CSRFTOKEN", csrf)
 	}
-	req.Header.Set("User-Agent", "javawsviewer")
+	req.Header.Set("User-Agent", "jnlp2html5")
 	resp, err := c.http.Do(req)
 	if err == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))

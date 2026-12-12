@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"javawsviewer/internal/board"
-	"javawsviewer/internal/core"
-	"javawsviewer/internal/jnlp"
-	"javawsviewer/internal/session"
-	"javawsviewer/internal/web"
+	"jnlp2html5/internal/board"
+	"jnlp2html5/internal/core"
+	"jnlp2html5/internal/jnlp"
+	"jnlp2html5/internal/session"
+	"jnlp2html5/internal/web"
 )
 
 // A complete fake board: it proves the generic session/web core works

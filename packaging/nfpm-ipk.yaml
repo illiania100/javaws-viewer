@@ -1,25 +1,25 @@
 # nfpm configuration for OpenWrt .ipk packages.
 # VERSION, PRERELEASE and ARCH are supplied by scripts/package.sh.
-name: javawsviewer
+name: jnlp2html5
 arch: $ARCH
 platform: linux
 version: $VERSION
 prerelease: $PRERELEASE
 description: |
-  javaws-viewer serves a board KVM console in the browser: video,
+  jnlp2html5 serves a board KVM console in the browser: video,
   keyboard and mouse, host power control, and virtual media.
-maintainer: javaws-viewer contributors
+maintainer: jnlp2html5 contributors
 license: GPL-3.0-or-later
 contents:
-  - src: ./dist/pkg-staging/javawsviewer
-    dst: /usr/bin/javawsviewer
+  - src: ./dist/pkg-staging/jnlp2html5
+    dst: /usr/bin/jnlp2html5
     file_info:
       mode: 0755
-  - src: ./deploy/openwrt/javawsviewer
-    dst: /etc/init.d/javawsviewer
+  - src: ./deploy/openwrt/jnlp2html5
+    dst: /etc/init.d/jnlp2html5
     file_info:
       mode: 0755
-  - src: ./deploy/openwrt/javawsviewer.conf.example
-    dst: /etc/javawsviewer/javawsviewer.conf.example
+  - src: ./deploy/openwrt/jnlp2html5.conf.example
+    dst: /etc/jnlp2html5/jnlp2html5.conf.example
     file_info:
       mode: 0644

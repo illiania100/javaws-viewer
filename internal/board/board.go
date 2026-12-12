@@ -14,8 +14,8 @@ import (
 	"sort"
 	"sync"
 
-	"javawsviewer/internal/core"
-	"javawsviewer/internal/jnlp"
+	"jnlp2html5/internal/core"
+	"jnlp2html5/internal/jnlp"
 )
 
 // Profile declaratively describes a board family.

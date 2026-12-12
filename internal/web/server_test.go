@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"javawsviewer/internal/core"
+	"jnlp2html5/internal/core"
 )
 
 type fakeInput struct{}
@@ -52,7 +52,7 @@ func (f *fakeSessionManager) Disconnect() error {
 }
 
 func (f *fakeSessionManager) SessionStatus() SessionStatus {
-	return SessionStatus{Connected: true, Host: "192.168.1.6"}
+	return SessionStatus{Connected: true, Host: "192.0.2.10"}
 }
 
 func (f *fakeSessionManager) SetWebSession(login core.WebLogin, cookie string) {
@@ -83,7 +83,7 @@ func newTestServer(enable func(s *Server)) (*Server, *fakeSessionManager) {
 
 func TestLoginPageHasMoreOptions(t *testing.T) {
 	s, _ := newTestServer(func(s *Server) {
-		s.EnableBMCAuth(fakeWebLogin{hostport: "192.168.1.6:443"}, nil)
+		s.EnableBMCAuth(fakeWebLogin{hostport: "192.0.2.10:443"}, nil)
 	})
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	rec := httptest.NewRecorder()
@@ -98,7 +98,7 @@ func TestLoginPageHasMoreOptions(t *testing.T) {
 		"Connect from JNLP file",
 		`action="/login/token"`,
 		"Connect by session token",
-		`value="192.168.1.6:443"`,
+		`value="192.0.2.10:443"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("login page missing %q", want)

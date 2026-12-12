@@ -1,16 +1,16 @@
 # Contributor notes
 
-javaws-viewer is a board-generic browser KVM console. Core packages
+jnlp2html5 is a board-generic browser KVM console. Core packages
 are board-independent; each board is a driver package implementing
 `board.Driver`. The AMI MegaRAC driver (`internal/boards/ami/`) is the
-reference implementation. The earlier single-board tree at
-`~/jviewer-go-vmedia` is read-only reference material and must not be
-edited as part of work in this repository.
+reference implementation. An earlier single-board tree is kept
+outside this repository as read-only reference material and must not
+be edited as part of work here.
 
 ## Layout
 
 ```
-cmd/javawsviewer/main.go   flags, board selection, wiring
+cmd/jnlp2html5/main.go   flags, board selection, wiring
 internal/core/             KVMClient, FrameDecoder, MediaBackend,
                            WebLogin, ControlEvent, PowerCmd*,
                            ErrLoginRejected, ErrWebSessionExpired.
@@ -47,7 +47,7 @@ internal/boards/<id>/      driver for one board; registers in init()
 
 ## Conventions
 
-- Go 1.27, standard library only; module `javawsviewer`.
+- Go 1.27, standard library only; module `jnlp2html5`.
 - `gofmt`, `go vet ./...`, and `go test ./...` pass before a change is
   considered complete. Comments are used for non-obvious invariants,
   not narration.
@@ -55,15 +55,15 @@ internal/boards/<id>/      driver for one board; registers in init()
   semantic power commands). Vendor protocol types stop at the driver
   adapter.
 - A new board is a new package under `internal/boards/<id>/`, a blank
-  import in `cmd/javawsviewer/main.go`, and tests. Follow
+  import in `cmd/jnlp2html5/main.go`, and tests. Follow
   `docs/adding-a-board.md`. `internal/session/session_test.go`
   contains a fake driver for testing the generic stack.
 - The web UI is `internal/web/index.html`: a single page, canvas-based
   MJPEG rendering, fullscreen overlay that hides after 2 seconds of
   pointer inactivity (revealed at the top edge, hidden while pointer
   lock is active). Icons are monochrome.
-- Environment variables use the `JAVWS_` prefix. `JVIEWER_` names are
-  accepted as fallbacks in `cmd` (`envFirst`); keep both working.
+- Environment variables use the `JNLP2HTML5_` prefix (see the
+  configuration table in README.md).
 - Hardware quirks discovered during live testing are documented in the
   relevant driver or in `docs/adding-a-board.md`, not in core.
 
@@ -72,8 +72,8 @@ internal/boards/<id>/      driver for one board; registers in init()
 ```sh
 gofmt -w cmd internal && go vet ./... && go test ./...
 make build
-./javawsviewer -list-boards
-./javawsviewer -demo -serve :18199 &   # then request /api/info
+./jnlp2html5 -list-boards
+./jnlp2html5 -demo -serve :18199 &   # then request /api/info
 ```
 
 Live hardware testing is opt-in. Prefer `-demo` and the fake-driver

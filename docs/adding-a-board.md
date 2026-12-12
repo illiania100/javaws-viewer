@@ -91,12 +91,12 @@ type Driver interface {
 
 6. Register the driver. `init()` calls `board.Register(driver{})`;
    registering the same ID twice panics, since registration happens at
-   startup. Add a blank import in `cmd/javawsviewer/main.go`:
+   startup. Add a blank import in `cmd/jnlp2html5/main.go`:
 
    ```go
    // Board drivers register themselves from init(). Add new boards here.
-   _ "javawsviewer/internal/boards/ami"
-   _ "javawsviewer/internal/boards/<id>"
+   _ "jnlp2html5/internal/boards/ami"
+   _ "jnlp2html5/internal/boards/<id>"
    ```
 
 7. Implement `DescribeControl` for control messages that should appear

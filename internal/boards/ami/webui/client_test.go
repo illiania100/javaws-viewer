@@ -8,7 +8,7 @@ func TestParseWebSessionSuccess(t *testing.T) {
  {
  WEBVAR_STRUCTNAME_WEB_SESSION :
  [
- { 'SESSION_COOKIE' : 'abcDEF123_sessiontoken','BMC_IP_ADDR' : '192.168.1.6','CSRFTOKEN' : 'csrfvalue42' },  {} ],
+ { 'SESSION_COOKIE' : 'abcDEF123_sessiontoken','BMC_IP_ADDR' : '192.0.2.10','CSRFTOKEN' : 'csrfvalue42' },  {} ],
  HAPI_STATUS:0 };
 `)
 	cookie, csrf, hapi, hasHAPI := parseWebSession(body)
@@ -30,7 +30,7 @@ func TestParseWebSessionFailure(t *testing.T) {
  {
  WEBVAR_STRUCTNAME_WEB_SESSION :
  [
- { 'SESSION_COOKIE' : 'Failure_Login_IPMI_Then_LDAP_then_Active_Directory_Radius','BMC_IP_ADDR' : '192.168.1.6','CSRFTOKEN' : '192.168.1.3' },  {} ],
+ { 'SESSION_COOKIE' : 'Failure_Login_IPMI_Then_LDAP_then_Active_Directory_Radius','BMC_IP_ADDR' : '192.0.2.10','CSRFTOKEN' : '0' },  {} ],
  HAPI_STATUS:-6 };
 `)
 	cookie, _, hapi, hasHAPI := parseWebSession(body)
@@ -52,8 +52,8 @@ func TestEncodeSpecial(t *testing.T) {
 
 func TestNewClientNormalize(t *testing.T) {
 	cases := map[string]string{
-		"192.168.1.6":           "https://192.168.1.6:443",
-		"192.168.1.6:8443":      "https://192.168.1.6:8443",
+		"192.0.2.10":            "https://192.0.2.10:443",
+		"192.0.2.10:8443":       "https://192.0.2.10:8443",
 		"https://bmc.local/":    "https://bmc.local:443",
 		"https://bmc.local:443": "https://bmc.local:443",
 	}
@@ -62,7 +62,7 @@ func TestNewClientNormalize(t *testing.T) {
 			t.Errorf("NewClient(%q).base = %q, want %q", host, got, want)
 		}
 	}
-	if hp := NewClient("192.168.1.6").hostport; hp != "192.168.1.6:443" {
-		t.Errorf("hostport = %q, want 192.168.1.6:443", hp)
+	if hp := NewClient("192.0.2.10").hostport; hp != "192.0.2.10:443" {
+		t.Errorf("hostport = %q, want 192.0.2.10:443", hp)
 	}
 }

@@ -60,15 +60,15 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          sha256sum javawsviewer-* packages/* > checksums.txt
+          sha256sum jnlp2html5-* packages/* > checksums.txt
           cat checksums.txt
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: javawsviewer-${{ env.VERSION }}
+          name: jnlp2html5-${{ env.VERSION }}
           path: |
-            dist/javawsviewer-*
+            dist/jnlp2html5-*
             dist/packages/
             dist/checksums.txt
           if-no-files-found: error
@@ -77,4 +77,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_VERSION: ${{ inputs.version }}
-        run: ./scripts/github-release.sh dist/javawsviewer-* dist/packages/* dist/checksums.txt
+        run: ./scripts/github-release.sh dist/jnlp2html5-* dist/packages/* dist/checksums.txt

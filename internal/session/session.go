@@ -22,10 +22,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"javawsviewer/internal/board"
-	"javawsviewer/internal/core"
-	"javawsviewer/internal/jnlp"
-	"javawsviewer/internal/web"
+	"jnlp2html5/internal/board"
+	"jnlp2html5/internal/core"
+	"jnlp2html5/internal/jnlp"
+	"jnlp2html5/internal/web"
 )
 
 // quiet suppresses per-packet/per-frame diagnostics.

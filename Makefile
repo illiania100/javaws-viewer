@@ -5,14 +5,14 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.dat
 
 GO   := go
 DIST := dist
-BIN  := javawsviewer
+BIN  := jnlp2html5
 
 .PHONY: all build release router packages test vet fmt clean
 all: build
 
 # Native binary in the repo root.
 build:
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/javawsviewer
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/jnlp2html5
 
 # Static binaries for common architectures -> dist/
 release: $(DIST)/$(BIN)-arm64 $(DIST)/$(BIN)-arm $(DIST)/$(BIN)-mipsle $(DIST)/$(BIN)-mips $(DIST)/$(BIN)-386 $(DIST)/$(BIN)-amd64 $(DIST)/$(BIN)-riscv64
@@ -24,25 +24,25 @@ $(DIST):
 	mkdir -p $(DIST)
 
 $(DIST)/$(BIN)-arm64: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-arm: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-mipsle: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=mipsle $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=mipsle $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-mips: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=mips $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=mips $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-386: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=386 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=386 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-amd64: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 $(DIST)/$(BIN)-riscv64: | $(DIST)
-	CGO_ENABLED=0 GOOS=linux GOARCH=riscv64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/javawsviewer
+	CGO_ENABLED=0 GOOS=linux GOARCH=riscv64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/jnlp2html5
 
 # deb/rpm/apk/ipk packages into dist/packages/ (requires nfpm:
 # go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1).

@@ -3,8 +3,8 @@ package ami
 import (
 	"fmt"
 
-	"javawsviewer/internal/boards/ami/ivtp"
-	"javawsviewer/internal/core"
+	"jnlp2html5/internal/boards/ami/ivtp"
+	"jnlp2html5/internal/core"
 )
 
 // DescribeControl renders selected IVTP control messages for the session

@@ -1,4 +1,4 @@
-// Command javawsviewer is a board-generic replacement for vendor
+// Command jnlp2html5 is a board-generic replacement for vendor
 // javaws (JNLP) KVM console viewers: it parses a .jnlp launch
 // descriptor, connects to the board's KVM service, decodes the video
 // stream, and serves the console (keyboard/mouse/power/virtual media)
@@ -25,12 +25,12 @@ import (
 	"syscall"
 	"time"
 
-	"javawsviewer/internal/board"
+	"jnlp2html5/internal/board"
 	// Board drivers register themselves from init(). Add new boards here.
-	_ "javawsviewer/internal/boards/ami"
-	"javawsviewer/internal/jnlp"
-	"javawsviewer/internal/session"
-	"javawsviewer/internal/web"
+	_ "jnlp2html5/internal/boards/ami"
+	"jnlp2html5/internal/jnlp"
+	"jnlp2html5/internal/session"
+	"jnlp2html5/internal/web"
 )
 
 // Build metadata, set via -ldflags by the Makefile.
@@ -58,23 +58,23 @@ func envFirst(names ...string) string {
 }
 
 func main() {
-	boardF := flag.String("board", "", "board driver id (or JAVWS_BOARD/JVIEWER_BOARD; see -list-boards)")
+	boardF := flag.String("board", "", "board driver id (or JNLP2HTML5_BOARD/JNLP2HTML5_BOARD; see -list-boards)")
 	listBoardsF := flag.Bool("list-boards", false, "list registered board drivers and exit")
 	jnlpPath := flag.String("jnlp", "", "path to the .jnlp launch descriptor (empty with -serve = wait for a JNLP upload in the web UI)")
 	outDir := flag.String("out", "testdata", "directory for captured PNG frames")
 	maxFrames := flag.Int("frames", 5, "number of frames to capture before exiting (capture mode, no -serve)")
-	serve := flag.String("serve", "", "HTTP listen address for the web UI, e.g. :8080 (or JAVWS_SERVE)")
-	addrF := flag.String("addr", "", "alias for -serve (or JAVWS_ADDR)")
+	serve := flag.String("serve", "", "HTTP listen address for the web UI, e.g. :8080 (or JNLP2HTML5_SERVE)")
+	addrF := flag.String("addr", "", "alias for -serve (or JNLP2HTML5_ADDR)")
 	demo := flag.Bool("demo", false, "serve a synthetic test pattern instead of connecting (no board needed)")
-	authUserF := flag.String("auth-user", "", "web UI username (or JAVWS_AUTH_USER); only used when -bmc is unset")
-	authPassF := flag.String("auth-pass", "", "web UI password (or JAVWS_AUTH_PASS)")
-	bmcF := flag.String("bmc", "", "board host for forwarding login credentials to the board itself, e.g. 192.168.1.6 (or JAVWS_BMC/JVIEWER_BMC); when set, the web UI login uses board credentials and fetches a fresh JNLP automatically")
-	tlsCertF := flag.String("tls-cert", "", "TLS certificate file for HTTPS web UI (needs -tls-key; or JAVWS_TLS_CERT)")
-	tlsKeyF := flag.String("tls-key", "", "TLS private key file for HTTPS web UI (needs -tls-cert; or JAVWS_TLS_KEY)")
+	authUserF := flag.String("auth-user", "", "web UI username (or JNLP2HTML5_AUTH_USER); only used when -bmc is unset")
+	authPassF := flag.String("auth-pass", "", "web UI password (or JNLP2HTML5_AUTH_PASS)")
+	bmcF := flag.String("bmc", "", "board host for forwarding login credentials to the board itself, e.g. 192.0.2.10 (or JNLP2HTML5_BMC/JNLP2HTML5_BMC); when set, the web UI login uses board credentials and fetches a fresh JNLP automatically")
+	tlsCertF := flag.String("tls-cert", "", "TLS certificate file for HTTPS web UI (needs -tls-key; or JNLP2HTML5_TLS_CERT)")
+	tlsKeyF := flag.String("tls-key", "", "TLS private key file for HTTPS web UI (needs -tls-cert; or JNLP2HTML5_TLS_KEY)")
 	quietF := flag.Bool("quiet", false, "suppress per-packet/per-frame diagnostics")
-	cdromPath := flag.String("cdrom", "", "path to ISO image to mount as CD-ROM (empty = none; or JAVWS_CDROM)")
-	hdPath := flag.String("hd", "", "path to hard disk image to mount (empty = none; or JAVWS_HD)")
-	fdPath := flag.String("fd", "", "path to floppy image to mount (empty = none; or JAVWS_FD)")
+	cdromPath := flag.String("cdrom", "", "path to ISO image to mount as CD-ROM (empty = none; or JNLP2HTML5_CDROM)")
+	hdPath := flag.String("hd", "", "path to hard disk image to mount (empty = none; or JNLP2HTML5_HD)")
+	fdPath := flag.String("fd", "", "path to floppy image to mount (empty = none; or JNLP2HTML5_FD)")
 	cdWritable := flag.Bool("cd-writable", false, "mount CD-ROM writable (default read-only)")
 	hdWritable := flag.Bool("hd-writable", false, "mount hard disk writable (default read-only)")
 	fdWritable := flag.Bool("fd-writable", false, "mount floppy writable (default read-only)")
@@ -102,11 +102,11 @@ func main() {
 		return
 	}
 
-	// Resolve the board driver: -board > $JAVWS_BOARD/$JVIEWER_BOARD >
+	// Resolve the board driver: -board > $JNLP2HTML5_BOARD >
 	// "ami" if registered, else the sole registered driver.
 	boardID := *boardF
 	if boardID == "" {
-		boardID = envFirst("JAVWS_BOARD", "JVIEWER_BOARD")
+		boardID = envFirst("JNLP2HTML5_BOARD")
 	}
 	if boardID == "" {
 		if _, err := board.Get("ami"); err == nil {
@@ -128,47 +128,47 @@ func main() {
 		*serve = *addrF
 	}
 	if *serve == "" {
-		*serve = envFirst("JAVWS_SERVE", "JVIEWER_SERVE", "JAVWS_ADDR", "JVIEWER_ADDR")
+		*serve = envFirst("JNLP2HTML5_SERVE", "JNLP2HTML5_ADDR")
 	}
 	tlsCert := *tlsCertF
 	if tlsCert == "" {
-		tlsCert = envFirst("JAVWS_TLS_CERT", "JVIEWER_TLS_CERT")
+		tlsCert = envFirst("JNLP2HTML5_TLS_CERT")
 	}
 	tlsKey := *tlsKeyF
 	if tlsKey == "" {
-		tlsKey = envFirst("JAVWS_TLS_KEY", "JVIEWER_TLS_KEY")
+		tlsKey = envFirst("JNLP2HTML5_TLS_KEY")
 	}
 	if (tlsCert == "") != (tlsKey == "") {
 		fmt.Fprintln(os.Stderr, "error: -tls-cert and -tls-key must be set together")
 		os.Exit(1)
 	}
 	if *cdromPath == "" {
-		*cdromPath = envFirst("JAVWS_CDROM", "JVIEWER_CDROM")
+		*cdromPath = envFirst("JNLP2HTML5_CDROM")
 	}
 	if *hdPath == "" {
-		*hdPath = envFirst("JAVWS_HD", "JVIEWER_HD")
+		*hdPath = envFirst("JNLP2HTML5_HD")
 	}
 	if *fdPath == "" {
-		*fdPath = envFirst("JAVWS_FD", "JVIEWER_FD")
+		*fdPath = envFirst("JNLP2HTML5_FD")
 	}
 
 	authUser := *authUserF
 	if authUser == "" {
-		authUser = envFirst("JAVWS_AUTH_USER", "JVIEWER_AUTH_USER")
+		authUser = envFirst("JNLP2HTML5_AUTH_USER")
 	}
 	authPass := *authPassF
 	if authPass == "" {
-		authPass = envFirst("JAVWS_AUTH_PASS", "JVIEWER_AUTH_PASS")
+		authPass = envFirst("JNLP2HTML5_AUTH_PASS")
 	}
 	if authPass != "" && authUser == "" {
 		authUser = "admin"
 	}
 	bmcHost := *bmcF
 	if bmcHost == "" {
-		bmcHost = envFirst("JAVWS_BMC", "JVIEWER_BMC")
+		bmcHost = envFirst("JNLP2HTML5_BMC")
 	}
 	if authUser != "" && authPass == "" && bmcHost == "" {
-		fmt.Fprintln(os.Stderr, "error: -auth-user set but no password (pass -auth-pass or JAVWS_AUTH_PASS)")
+		fmt.Fprintln(os.Stderr, "error: -auth-user set but no password (pass -auth-pass or JNLP2HTML5_AUTH_PASS)")
 		os.Exit(1)
 	}
 	if bmcHost != "" && authPass != "" {

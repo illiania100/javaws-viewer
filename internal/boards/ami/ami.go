@@ -11,13 +11,13 @@ import (
 	"fmt"
 	"sync"
 
-	"javawsviewer/internal/board"
-	"javawsviewer/internal/boards/ami/ivtp"
-	"javawsviewer/internal/boards/ami/socvideo"
-	"javawsviewer/internal/boards/ami/transport"
-	"javawsviewer/internal/boards/ami/webui"
-	"javawsviewer/internal/core"
-	"javawsviewer/internal/jnlp"
+	"jnlp2html5/internal/board"
+	"jnlp2html5/internal/boards/ami/ivtp"
+	"jnlp2html5/internal/boards/ami/socvideo"
+	"jnlp2html5/internal/boards/ami/transport"
+	"jnlp2html5/internal/boards/ami/webui"
+	"jnlp2html5/internal/core"
+	"jnlp2html5/internal/jnlp"
 )
 
 func init() {

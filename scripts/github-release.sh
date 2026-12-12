@@ -33,7 +33,7 @@ if gh release view "$TAG" >/dev/null 2>&1; then
 	gh release upload "$TAG" "$@" --clobber
 else
 	echo "creating release $TAG"
-	CREATE_ARGS=(--title "javaws-viewer $TAG" --generate-notes)
+	CREATE_ARGS=(--title "jnlp2html5 $TAG" --generate-notes)
 	case "$TAG" in
 		*-*) CREATE_ARGS+=(--prerelease) ;;
 	esac

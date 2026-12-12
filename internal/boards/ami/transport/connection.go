@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"javawsviewer/internal/boards/ami/ivtp"
-	"javawsviewer/internal/jnlp"
+	"jnlp2html5/internal/boards/ami/ivtp"
+	"jnlp2html5/internal/jnlp"
 )
 
 // Client is a live single-port KVM connection.
@@ -363,5 +363,5 @@ func userName() string {
 	if u := os.Getenv("USER"); u != "" {
 		return u
 	}
-	return "javawsviewer"
+	return "jnlp2html5"
 }

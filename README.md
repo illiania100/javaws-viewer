@@ -1,6 +1,6 @@
-# javaws-viewer
+# jnlp2html5
 
-javaws-viewer is a browser-based KVM console for boards that ship a
+jnlp2html5 is a browser-based KVM console for boards that ship a
 javaws (JNLP) viewer. It implements the board-side protocols in Go and
 serves the console over HTTP(S): video, keyboard and mouse, host power
 control, and virtual media, without plugins or per-client installs.
@@ -17,7 +17,7 @@ for router-class hardware, not because that is its primary deployment.
 |-------|--------------------|-------------------------------------------------|
 | `ami` | AMI MegaRAC (BMC)  | Single-port tunnel, IVTP, SOC video, IUSB media |
 
-Run `./javawsviewer -list-boards` for the boards compiled into a build.
+Run `./jnlp2html5 -list-boards` for the boards compiled into a build.
 Board support is additive: each board is a driver package under
 `internal/boards/<id>/` behind the `board.Driver` interface. See
 [docs/adding-a-board.md](docs/adding-a-board.md).
@@ -27,13 +27,13 @@ Board support is additive: each board is a driver package under
 Build from source (Go 1.27+, no dependencies):
 
 ```sh
-go build -o javawsviewer ./cmd/javawsviewer
-./javawsviewer -serve :8080 -bmc 192.168.1.6
+go build -o jnlp2html5 ./cmd/jnlp2html5
+./jnlp2html5 -serve :8080 -bmc 192.0.2.10
 ```
 
 Open `http://<host>:8080` and sign in with the board account. With
 `-bmc` set, credentials are forwarded to the board, which validates
-them and creates a web session; javaws-viewer then downloads a fresh
+them and creates a web session; jnlp2html5 then downloads a fresh
 launch descriptor with that session and connects. Passwords are not
 stored. Only the board session cookie is retained, in memory, so that
 a dropped connection can be re-established (see
@@ -41,7 +41,7 @@ a dropped connection can be re-established (see
 
 Alternatives to `-bmc`:
 
-- Start with a descriptor file: `./javawsviewer -jnlp viewer.jnlp -serve :8080`
+- Start with a descriptor file: `./jnlp2html5 -jnlp viewer.jnlp -serve :8080`
 - On the sign-in page, under "More options", upload a `.jnlp` file or
   paste a session token.
 
@@ -52,23 +52,21 @@ descriptor or a `-bmc` sign-in.
 For UI development without hardware, `-demo` serves a synthetic screen:
 
 ```sh
-./javawsviewer -demo -serve :8080
+./jnlp2html5 -demo -serve :8080
 ```
 
 ## Configuration
 
-Flags take precedence over environment variables. The `JAVWS_*`
-variable names are canonical; the earlier `JVIEWER_*` names remain
-accepted for compatibility with existing deployments.
+Flags take precedence over environment variables.
 
 | Flag | Environment | Description |
 |---|---|---|
-| `-board` | `JAVWS_BOARD` | Board driver ID (default `ami`) |
-| `-serve`, `-addr` | `JAVWS_SERVE`, `JAVWS_ADDR` | Listen address, e.g. `:8080` |
-| `-bmc` | `JAVWS_BMC` | Board host; forward sign-in credentials to the board |
-| `-auth-user`, `-auth-pass` | `JAVWS_AUTH_USER`, `JAVWS_AUTH_PASS` | Local web UI account, used only when `-bmc` is unset |
-| `-tls-cert`, `-tls-key` | `JAVWS_TLS_CERT`, `JAVWS_TLS_KEY` | Serve the web UI over HTTPS (both required) |
-| `-cdrom`, `-hd`, `-fd` | `JAVWS_CDROM`, `JAVWS_HD`, `JAVWS_FD` | Media images mounted at startup |
+| `-board` | `JNLP2HTML5_BOARD` | Board driver ID (default `ami`) |
+| `-serve`, `-addr` | `JNLP2HTML5_SERVE`, `JNLP2HTML5_ADDR` | Listen address, e.g. `:8080` |
+| `-bmc` | `JNLP2HTML5_BMC` | Board host; forward sign-in credentials to the board |
+| `-auth-user`, `-auth-pass` | `JNLP2HTML5_AUTH_USER`, `JNLP2HTML5_AUTH_PASS` | Local web UI account, used only when `-bmc` is unset |
+| `-tls-cert`, `-tls-key` | `JNLP2HTML5_TLS_CERT`, `JNLP2HTML5_TLS_KEY` | Serve the web UI over HTTPS (both required) |
+| `-cdrom`, `-hd`, `-fd` | `JNLP2HTML5_CDROM`, `JNLP2HTML5_HD`, `JNLP2HTML5_FD` | Media images mounted at startup |
 | `-cd-writable`, `-hd-writable`, `-fd-writable` | — | Mount writable (default read-only) |
 | `-jnlp` | — | Connect from a descriptor file at startup |
 | `-out`, `-frames` | — | Capture mode without `-serve`: write PNG frames and exit |
@@ -87,17 +85,17 @@ binaries for seven architectures, plus native packages built with
 
 | Format | Architectures | Install |
 |---|---|---|
-| `.deb` | amd64, arm64, armhf, i386, mipsel, mips, riscv64 | `dpkg -i javawsviewer_<version>_<arch>.deb` |
-| `.rpm` | x86_64, aarch64, armv7hl, i386, mipsel, mips, riscv64 | `dnf install javawsviewer-<version>-1.<arch>.rpm` |
-| `.apk` | x86_64, aarch64, armv7, x86, riscv64 | `apk add --allow-untrusted javawsviewer_<version>_<arch>.apk` |
-| `.ipk` (OpenWrt) | x86_64, aarch64_cortex-a53, arm_cortex-a7, i386, mipsel_24kc, mips_24kc, riscv64_generic | `opkg install javawsviewer_<version>_<arch>.ipk` |
+| `.deb` | amd64, arm64, armhf, i386, mipsel, mips, riscv64 | `dpkg -i jnlp2html5_<version>_<arch>.deb` |
+| `.rpm` | x86_64, aarch64, armv7hl, i386, mipsel, mips, riscv64 | `dnf install jnlp2html5-<version>-1.<arch>.rpm` |
+| `.apk` | x86_64, aarch64, armv7, x86, riscv64 | `apk add --allow-untrusted jnlp2html5_<version>_<arch>.apk` |
+| `.ipk` (OpenWrt) | x86_64, aarch64_cortex-a53, arm_cortex-a7, i386, mipsel_24kc, mips_24kc, riscv64_generic | `opkg install jnlp2html5_<version>_<arch>.ipk` |
 
-Packages install the binary to `/usr/bin/javawsviewer`. The deb, rpm,
+Packages install the binary to `/usr/bin/jnlp2html5`. The deb, rpm,
 and apk packages also install the systemd unit and create the
-`javawsviewer` system user. The ipk installs the OpenWrt init script.
+`jnlp2html5` system user. The ipk installs the OpenWrt init script.
 Configuration examples are installed as
-`/etc/javawsviewer/javawsviewer.env.example` (systemd) or
-`/etc/javawsviewer/javawsviewer.conf.example` (OpenWrt); copy one to
+`/etc/jnlp2html5/jnlp2html5.env.example` (systemd) or
+`/etc/jnlp2html5/jnlp2html5.conf.example` (OpenWrt); copy one to
 the active configuration path, edit it, and enable the service. The
 ipk architecture names are OpenWrt target names; for other arm64
 targets, install with `opkg install --force-architecture`.
@@ -121,31 +119,31 @@ OpenWrt and other small appliances.
 ### systemd
 
 ```sh
-cp dist/javawsviewer-<arch> /usr/bin/javawsviewer
-useradd --system --no-create-home javawsviewer
-mkdir -p /etc/javawsviewer
-cp deploy/javawsviewer.env.example /etc/javawsviewer/javawsviewer.env
-chmod 600 /etc/javawsviewer/javawsviewer.env
-cp deploy/systemd/javawsviewer.service /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now javawsviewer
-journalctl -u javawsviewer
+cp dist/jnlp2html5-<arch> /usr/bin/jnlp2html5
+useradd --system --no-create-home jnlp2html5
+mkdir -p /etc/jnlp2html5
+cp deploy/jnlp2html5.env.example /etc/jnlp2html5/jnlp2html5.env
+chmod 600 /etc/jnlp2html5/jnlp2html5.env
+cp deploy/systemd/jnlp2html5.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now jnlp2html5
+journalctl -u jnlp2html5
 ```
 
-Edit `/etc/javawsviewer/javawsviewer.env` first (board address, listen
-address). The unit runs the binary as user `javawsviewer`; adjust if
+Edit `/etc/jnlp2html5/jnlp2html5.env` first (board address, listen
+address). The unit runs the binary as user `jnlp2html5`; adjust if
 media images must be readable.
 
 ### OpenWrt
 
 ```sh
-cp dist/javawsviewer-<arch> /usr/bin/javawsviewer
-cp deploy/openwrt/javawsviewer /etc/init.d/javawsviewer
-chmod +x /etc/init.d/javawsviewer
-mkdir -p /etc/javawsviewer
-cp deploy/openwrt/javawsviewer.conf.example /etc/javawsviewer/javawsviewer.conf
-chmod 600 /etc/javawsviewer/javawsviewer.conf
-/etc/init.d/javawsviewer enable && /etc/init.d/javawsviewer start
-logread -e javawsviewer
+cp dist/jnlp2html5-<arch> /usr/bin/jnlp2html5
+cp deploy/openwrt/jnlp2html5 /etc/init.d/jnlp2html5
+chmod +x /etc/init.d/jnlp2html5
+mkdir -p /etc/jnlp2html5
+cp deploy/openwrt/jnlp2html5.conf.example /etc/jnlp2html5/jnlp2html5.conf
+chmod 600 /etc/jnlp2html5/jnlp2html5.conf
+/etc/init.d/jnlp2html5 enable && /etc/init.d/jnlp2html5 start
+logread -e jnlp2html5
 ```
 
 This is the same binary and configuration model as the systemd unit;
@@ -155,7 +153,7 @@ system.
 ## Architecture
 
 ```
-cmd/javawsviewer    command entry point: flags, board selection, wiring
+cmd/jnlp2html5    command entry point: flags, board selection, wiring
 internal/
   core        interfaces shared by all boards: KVMClient, FrameDecoder,
               MediaBackend, WebLogin; semantic power commands; errors
@@ -211,13 +209,13 @@ starting point for new drivers; see
 - There is no separate user database in board mode: anyone who can
   sign in to the board can use the console, with that account's
   privileges. Bind the listen address to the intended interface (for
-  example `-serve 192.168.1.1:8080`) and apply host firewall rules
+  example `-serve 192.0.2.1:8080`) and apply host firewall rules
   accordingly.
 
 ## Development
 
 ```sh
-make test vet fmt build   # test, vet, format, build ./javawsviewer
+make test vet fmt build   # test, vet, format, build ./jnlp2html5
 make release              # cross-builds into dist/
 make packages             # deb/rpm/apk/ipk into dist/packages/
 ```

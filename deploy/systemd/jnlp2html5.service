@@ -1,0 +1,18 @@
+[Unit]
+Description=jnlp2html5 KVM console (HTML5, board-generic; default board: AMI MegaRAC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=-/etc/jnlp2html5/jnlp2html5.env
+ExecStart=/usr/bin/jnlp2html5 -board ${JNLP2HTML5_BOARD} -serve ${JNLP2HTML5_SERVE}
+Restart=on-failure
+RestartSec=3
+User=jnlp2html5
+Group=jnlp2html5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
