@@ -333,34 +333,55 @@ func (s *Server) recordLoginFail(r *http.Request) {
 const loginHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JViewer KVM — sign in</title>
+<title>Sign in · jnlp2html5</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E">
 <style>
+  * { box-sizing: border-box; }
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
-    background:#0c0e12; color:#d6dde8; font:14px system-ui,sans-serif; }
-  .card { background:#141821; border:1px solid #262d38; border-radius:12px; padding:24px;
-    width:min(340px,92vw); box-shadow:0 16px 40px rgba(0,0,0,.5); }
-  h1 { font-size:16px; margin:0 0 4px; color:#fff; }
-  h2 { font-size:13px; margin:16px 0 4px; color:#fff; }
-  p { color:#8b96a5; margin:0 0 12px; font-size:13px; }
-  p.hint { font-size:12px; margin:0 0 8px; }
-  label { display:block; font-size:12px; color:#8b96a5; margin-bottom:10px; }
-  input { width:100%; box-sizing:border-box; margin-top:4px; padding:9px 10px;
-    background:#0d1117; color:#fff; border:1px solid #262d38; border-radius:8px; font:inherit; }
-  input:focus { outline:2px solid #4f8cff; }
-  input[type="file"] { color:#8b96a5; font-size:12px; padding:7px 10px; }
-  button { width:100%; padding:9px; border:0; border-radius:8px; cursor:pointer;
-    background:#1d4ed8; color:#fff; font:inherit; font-weight:600; }
-  button:hover { background:#2563eb; }
-  button.secondary { background:#1a212c; border:1px solid #262d38; }
-  button.secondary:hover { background:#232c3b; }
-  .err { color:#ff8f88; min-height:18px; margin-bottom:8px; font-size:13px; }
-  details.more { margin-top:16px; border-top:1px solid #262d38; padding-top:12px; }
-  details.more summary { cursor:pointer; color:#8b96a5; font-size:13px; padding:2px 0; }
-  details.more summary:hover { color:#d6dde8; }
-  form.opt { margin-top:14px; }
+    background:#09090b; color:#e4e4e7; padding:24px 0;
+    font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  .card { background:#101012; border:1px solid #232327; border-radius:12px; padding:28px;
+    width:min(360px,92vw); box-shadow:0 12px 32px rgba(0,0,0,.4); }
+  .brand { display:flex; align-items:center; gap:9px; margin-bottom:22px;
+    font-size:13px; font-weight:600; color:#fafafa; }
+  .brand .mark { width:28px; height:28px; border-radius:7px; border:1px solid #303036;
+    background:#1a1a1e; display:inline-flex; align-items:center; justify-content:center; }
+  .brand .mark svg { width:16px; height:16px; }
+  h1 { font-size:19px; font-weight:600; letter-spacing:-.01em; margin:0 0 4px; color:#fafafa; }
+  h2 { font-size:13px; font-weight:600; margin:18px 0 6px; color:#fafafa; }
+  p { color:#a1a1aa; margin:0 0 16px; font-size:13.5px; }
+  p.hint { font-size:12.5px; line-height:1.55; margin:0 0 10px; }
+  label { display:block; font-size:13px; font-weight:500; color:#d4d4d8; margin-bottom:12px; }
+  input { width:100%; margin-top:6px; height:38px; padding:0 11px;
+    background:#0c0c0e; color:#fafafa; border:1px solid #2e2e33; border-radius:8px;
+    font:inherit; font-size:14px; }
+  input::placeholder { color:#63636b; }
+  input:focus { outline:none; border-color:#8e8e96; box-shadow:0 0 0 3px rgba(250,250,250,.09); }
+  input[type="file"] { height:auto; padding:9px 11px; color:#a1a1aa; font-size:13px; }
+  input[type="file"]::file-selector-button { border:1px solid #303036; border-radius:6px;
+    background:#1b1b1f; color:#e4e4e7; padding:6px 10px; font:inherit; font-weight:500;
+    cursor:pointer; margin-right:10px; }
+  input[type="file"]::file-selector-button:hover { background:#26262b; }
+  button { width:100%; height:38px; border:1px solid #fafafa; border-radius:8px; cursor:pointer;
+    background:#fafafa; color:#09090b; font:inherit; font-size:14px; font-weight:600; }
+  button:hover { background:#d4d4d8; border-color:#d4d4d8; }
+  button:active { background:#a1a1aa; border-color:#a1a1aa; }
+  button:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+  button.secondary { background:transparent; border-color:#303036; color:#e4e4e7; font-weight:500; }
+  button.secondary:hover { background:#1b1b1f; border-color:#3f3f46; }
+  .err { color:#fca5a5; font-size:13px; margin-bottom:12px; }
+  .err:empty { display:none; }
+  .err:not(:empty) { background:rgba(220,38,38,.1); border:1px solid rgba(248,113,113,.35);
+    border-radius:8px; padding:8px 11px; }
+  details.more { margin-top:20px; border-top:1px solid #232327; padding-top:14px; }
+  details.more summary { cursor:pointer; color:#a1a1aa; font-size:13px; font-weight:500; padding:2px 0; }
+  details.more summary:hover { color:#fafafa; }
+  form.opt { margin-top:6px; }
 </style></head><body>
 <div class="card">
-  <h1>JViewer KVM</h1>
+  <div class="brand"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span>jnlp2html5</span></div>
+  <h1>Sign in</h1>
   <p>%SUB%</p>
   <div class="err">%MSG%</div>
   <form method="post" action="/login">
