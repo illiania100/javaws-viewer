@@ -171,7 +171,7 @@ func main() {
 	demo := flag.Bool("demo", false, "serve a synthetic test pattern instead of connecting (no board needed)")
 	authUserF := flag.String("auth-user", "", "web UI username (or JNLP2HTML5_AUTH_USER); only used when -bmc is unset")
 	authPassF := flag.String("auth-pass", "", "web UI password (or JNLP2HTML5_AUTH_PASS)")
-	bmcF := flag.String("bmc", "", "board host for forwarding login credentials to the board itself, e.g. 192.0.2.10 (or JNLP2HTML5_BMC/JNLP2HTML5_BMC); when set, the web UI login uses board credentials and fetches a fresh JNLP automatically")
+	bmcF := flag.String("bmc", "", "board host for forwarding login credentials to the board itself, e.g. <ip> (or JNLP2HTML5_BMC/JNLP2HTML5_BMC); when set, the web UI login uses board credentials and fetches a fresh JNLP automatically")
 	tlsCertF := flag.String("tls-cert", "", "TLS certificate file for HTTPS web UI (needs -tls-key; or JNLP2HTML5_TLS_CERT)")
 	tlsKeyF := flag.String("tls-key", "", "TLS private key file for HTTPS web UI (needs -tls-cert; or JNLP2HTML5_TLS_KEY)")
 	quietF := flag.Bool("quiet", false, "suppress per-packet/per-frame diagnostics")
