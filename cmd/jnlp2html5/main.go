@@ -18,9 +18,11 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -57,14 +59,115 @@ func envFirst(names ...string) string {
 	return ""
 }
 
+// envBool reports whether the first non-empty named environment
+// variable parses as a truthy boolean (1/true/yes/on).
+func envBool(names ...string) bool {
+	switch strings.ToLower(strings.TrimSpace(envFirst(names...))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+func isWildcardHost(host string) bool {
+	return host == "" || host == "*" || host == "0.0.0.0" || host == "::"
+}
+
+// resolveListenAddr applies the localhost-only default: a wildcard
+// listen address (:8080, 0.0.0.0:8080, [::]:8080, or a bare port)
+// binds all interfaces only when allowRemote is set, and loopback
+// (127.0.0.1) otherwise. An explicitly named host (127.0.0.1,
+// localhost, a LAN IP, ::1, …) is used unchanged. An empty addr stays
+// empty (no web UI / capture mode). Unparsable addresses are returned
+// unchanged so the HTTP server reports the original error.
+func resolveListenAddr(addr string, allowRemote bool) string {
+	if addr == "" {
+		return ""
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		if _, perr := strconv.Atoi(addr); perr != nil {
+			return addr
+		}
+		host, port = "", addr
+	}
+	if isWildcardHost(host) && !allowRemote {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// primaryIP returns this machine's first non-loopback IP address
+// (IPv4 preferred), or "" if none is found.
+func primaryIP() string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, want4 := range []bool{true, false} {
+		for _, a := range addrs {
+			ipnet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipnet.IP
+			if want4 {
+				ip = ip.To4()
+				if ip == nil {
+					continue
+				}
+			}
+			if ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || !ip.IsGlobalUnicast() {
+				continue
+			}
+			return ip.String()
+		}
+	}
+	return ""
+}
+
+// listenURL renders the URL a user should open for a listen address.
+// A wildcard bind (public mode: ":8080", "0.0.0.0:8080", "[::]:8080")
+// is shown with this machine's own IP; loopback binds are shown as
+// localhost, never the empty host of ":8080"; explicit hosts are
+// shown as written.
+func listenURL(addr string, tls bool) string {
+	return listenURLWithIP(addr, tls, primaryIP())
+}
+
+func listenURLWithIP(addr string, tls bool, machineIP string) string {
+	scheme := "http"
+	if tls {
+		scheme = "https"
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return scheme + "://" + addr + "/"
+	}
+	switch {
+	case isWildcardHost(host):
+		if machineIP != "" {
+			host = machineIP
+		} else {
+			host = "localhost"
+		}
+	case host == "127.0.0.1" || host == "::1" || strings.EqualFold(host, "localhost"):
+		host = "localhost"
+	}
+	return scheme + "://" + net.JoinHostPort(host, port) + "/"
+}
+
 func main() {
 	boardF := flag.String("board", "", "board driver id (or JNLP2HTML5_BOARD/JNLP2HTML5_BOARD; see -list-boards)")
 	listBoardsF := flag.Bool("list-boards", false, "list registered board drivers and exit")
 	jnlpPath := flag.String("jnlp", "", "path to the .jnlp launch descriptor (empty with -serve = wait for a JNLP upload in the web UI)")
 	outDir := flag.String("out", "testdata", "directory for captured PNG frames")
 	maxFrames := flag.Int("frames", 5, "number of frames to capture before exiting (capture mode, no -serve)")
-	serve := flag.String("serve", "", "HTTP listen address for the web UI, e.g. :8080 (or JNLP2HTML5_SERVE)")
+	serve := flag.String("serve", "", "HTTP listen address for the web UI, e.g. :8080 (a wildcard address binds localhost only unless -allow-remote is set; or JNLP2HTML5_SERVE)")
 	addrF := flag.String("addr", "", "alias for -serve (or JNLP2HTML5_ADDR)")
+	var allowRemote bool
+	flag.BoolVar(&allowRemote, "allow-remote", false, "allow remote (non-localhost) connections to the web UI: wildcard listen addresses such as :8080 bind all interfaces instead of 127.0.0.1 (or JNLP2HTML5_ALLOW_REMOTE/JNLP2HTML5_PUBLIC)")
+	flag.BoolVar(&allowRemote, "public", false, "alias for -allow-remote")
 	demo := flag.Bool("demo", false, "serve a synthetic test pattern instead of connecting (no board needed)")
 	authUserF := flag.String("auth-user", "", "web UI username (or JNLP2HTML5_AUTH_USER); only used when -bmc is unset")
 	authPassF := flag.String("auth-pass", "", "web UI password (or JNLP2HTML5_AUTH_PASS)")
@@ -130,6 +233,21 @@ func main() {
 	if *serve == "" {
 		*serve = envFirst("JNLP2HTML5_SERVE", "JNLP2HTML5_ADDR")
 	}
+	// -allow-remote/-public > environment, unless the flag was set
+	// explicitly (so an explicit -allow-remote=false wins over the env).
+	remoteFlagSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "allow-remote" || f.Name == "public" {
+			remoteFlagSet = true
+		}
+	})
+	if !remoteFlagSet && envBool("JNLP2HTML5_ALLOW_REMOTE", "JNLP2HTML5_PUBLIC") {
+		allowRemote = true
+	}
+	if *demo && *serve == "" {
+		*serve = ":8080"
+	}
+	*serve = resolveListenAddr(*serve, allowRemote)
 	tlsCert := *tlsCertF
 	if tlsCert == "" {
 		tlsCert = envFirst("JNLP2HTML5_TLS_CERT")
@@ -179,7 +297,7 @@ func main() {
 
 	switch {
 	case *demo:
-		err = runDemo(*serve, drv, authUser, authPass, bmcHost, tlsCert, tlsKey)
+		err = runDemo(*serve, drv, authUser, authPass, bmcHost, tlsCert, tlsKey, allowRemote)
 	default:
 		err = run(drv, *jnlpPath, *outDir, *maxFrames, *serve, *cdromPath, *hdPath, *fdPath, !*cdWritable, !*hdWritable, !*fdWritable, authUser, authPass, bmcHost, tlsCert, tlsKey)
 	}
@@ -285,15 +403,11 @@ func startWeb(addr string, hub *web.Hub, in web.Input, media web.Media, mgr web.
 			fmt.Println("web server:", err)
 		}
 	}()
-	scheme := "http"
-	if tlsCert != "" && tlsKey != "" {
-		scheme = "https"
-	}
 	boardID := ""
 	if drv != nil {
 		boardID = drv.Profile().ID
 	}
-	fmt.Printf("KVM web UI on %s://%s/ (board %s, version %s)\n", scheme, addr, boardID, versionString())
+	fmt.Printf("KVM web UI on %s (board %s, version %s)\n", listenURL(addr, tlsCert != "" && tlsKey != ""), boardID, versionString())
 	return srv
 }
 
@@ -323,10 +437,11 @@ func (demoInput) PowerControl(cmd byte) error {
 }
 func (demoInput) Refresh() error { return nil }
 
-func runDemo(serveAddr string, drv board.Driver, authUser, authPass, bmcHost, tlsCert, tlsKey string) error {
+func runDemo(serveAddr string, drv board.Driver, authUser, authPass, bmcHost, tlsCert, tlsKey string, allowRemote bool) error {
 	if serveAddr == "" {
 		serveAddr = ":8080"
 	}
+	serveAddr = resolveListenAddr(serveAddr, allowRemote)
 	hub := web.NewHub()
 	srv := startWeb(serveAddr, hub, demoInput{}, nil, nil, drv, authUser, authPass, bmcHost, tlsCert, tlsKey)
 	defer srv.Close()
